@@ -2,7 +2,6 @@
   "config": {
     "abort": {
       "already_configured": "Gerät ist bereits eingerichtet",
-      "no_devices_found": "Kein Festool CT gefunden. Schalte den CT ein und halte die Bluetooth-Taste 3 Sekunden gedrückt.",
       "not_supported": "Dieses Gerät ist kein Festool-CT-Absaugmobil.",
       "reauth_successful": "Erneute Authentifizierung erfolgreich"
     },
@@ -13,10 +12,20 @@
       "unknown": "Unerwarteter Fehler"
     },
     "flow_title": "{name}",
+    "progress": {
+      "scan": "Schalte den CT ein und halte die Bluetooth-Taste ((•)) 3 Sekunden gedrückt, bis die LED schnell blau blinkt. Home Assistant wartet bis zu {timeout} Sekunden darauf."
+    },
     "step": {
       "pair": {
         "description": "Halte die Bluetooth-Taste ((•)) von {name} 3 Sekunden gedrückt, bis die LED schnell blau blinkt (App-Modus), und bestätige dann innerhalb von 60 Sekunden. Home Assistant koppelt sich mit dem CT und verbindet sich danach automatisch.",
         "title": "Mit {name} koppeln"
+      },
+      "scan": {
+        "title": "Suche nach einem Festool CT"
+      },
+      "scan_timeout": {
+        "title": "Kein Festool CT gefunden",
+        "description": "Innerhalb von {timeout} Sekunden hat sich kein Festool CT gemeldet. Prüfe, ob er eingeschaltet und in Reichweite eines Bluetooth-Adapters oder Proxys ist, und bestätige, um erneut zu suchen."
       },
       "user": {
         "data": {

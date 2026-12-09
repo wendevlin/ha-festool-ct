@@ -37,7 +37,9 @@ For Festool Bluetooth batteries (tool running → vacuum on) there is the ESPHom
 ## Setup
 
 1. Switch the CT on. It is discovered automatically ("New device found"); otherwise go to
-   *Settings → Devices & services → Add integration → Festool CT*.
+   *Settings → Devices & services → Add integration → Festool CT*. If Home Assistant has not
+   heard the CT recently, the dialog waits up to 60 s for it: hold the Bluetooth button now
+   (step 2).
 2. **Hold the Bluetooth button `((•))` on the CT for 3 s** until the LED blinks blue quickly
    (app mode, 60 s), then confirm the dialog. Home Assistant pairs with the CT (Just Works).
 3. No button press is needed after that: Home Assistant keeps the connection up and reconnects

@@ -1,5 +1,6 @@
 """Tests for the config flow."""
 
+import asyncio
 from unittest.mock import patch
 
 from bleak.exc import BleakError
@@ -143,15 +144,63 @@ async def test_user_flow(
     assert result["title"] == "CTL MIDI I 12345678"
 
 
-async def test_user_flow_no_devices(hass: HomeAssistant) -> None:
-    """Abort without CTs in range."""
+async def test_user_flow_waits_for_ct(hass: HomeAssistant, fake_ct: FakeCT) -> None:
+    """Without a CT in range the flow waits until one advertises."""
     inject(hass, BATTERY_SERVICE_INFO)
     inject(hass, service_info(address="C1:23:45:67:89:00", connectable=False))
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_devices_found"
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    assert result["step_id"] == "scan"
+    assert result["progress_action"] == "scan"
+
+    inject(hass, CT_SERVICE_INFO)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "pair"
+
+    with patch("custom_components.festool_ct.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_ADDRESS: ADDRESS, CONF_NAME: CT_NAME}
+
+
+async def test_user_flow_scan_timeout(hass: HomeAssistant) -> None:
+    """After a fruitless search the user can search again."""
+    with patch("custom_components.festool_ct.config_flow.SCAN_TIMEOUT", 0):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}
+        )
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "scan_timeout"
+
+    inject(hass, CT_SERVICE_INFO)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await hass.async_block_till_done()
+    result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["step_id"] == "pair"
+
+
+async def test_user_flow_scan_ignores_configured_ct(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """A CT that is already set up does not end the search."""
+    mock_config_entry.add_to_hass(hass)
+    inject(hass, CT_SERVICE_INFO)
+    with patch("custom_components.festool_ct.config_flow.SCAN_TIMEOUT", 0):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}
+        )
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["step_id"] == "scan_timeout"
 
 
 async def test_user_flow_already_configured(
@@ -175,6 +224,7 @@ async def test_reauth(
 ) -> None:
     """Reauth pairs again."""
     mock_config_entry.add_to_hass(hass)
+    inject(hass, CORDED_SERVICE_INFO)
     inject(hass, CT_SERVICE_INFO)
     result = await mock_config_entry.start_reauth_flow(hass)
     assert result["step_id"] == "pair"
@@ -185,14 +235,27 @@ async def test_reauth(
     assert fake_ct.paired
 
 
-async def test_reauth_not_in_range(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+async def test_reauth_waits_for_ct(
+    hass: HomeAssistant, fake_ct: FakeCT, mock_config_entry: MockConfigEntry
 ) -> None:
-    """Reauth needs the CT in range."""
+    """Reauth waits until the CT advertises; other CTs are ignored."""
     mock_config_entry.add_to_hass(hass)
     result = await mock_config_entry.start_reauth_flow(hass)
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_devices_found"
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+
+    # Do not block until done here: that would wait for the search to time out.
+    inject(hass, CORDED_SERVICE_INFO)
+    await asyncio.sleep(0)
+    assert hass.config_entries.flow.async_get(result["flow_id"])["step_id"] == "scan"
+
+    inject(hass, CT_SERVICE_INFO)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert result["step_id"] == "pair"
+    assert result["description_placeholders"] == {"name": mock_config_entry.title}
+    with patch("custom_components.festool_ct.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["reason"] == "reauth_successful"
 
 
 async def test_options(

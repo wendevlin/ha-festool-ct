@@ -2,7 +2,6 @@
   "config": {
     "abort": {
       "already_configured": "Device is already configured",
-      "no_devices_found": "No Festool CT found. Switch the CT on and hold its Bluetooth button for 3 seconds.",
       "not_supported": "This device is not a Festool CT dust extractor.",
       "reauth_successful": "Re-authentication was successful"
     },
@@ -13,10 +12,20 @@
       "unknown": "Unexpected error"
     },
     "flow_title": "{name}",
+    "progress": {
+      "scan": "Switch the CT on and hold its Bluetooth button ((•)) for 3 seconds until the LED blinks blue fast. Home Assistant waits up to {timeout} seconds for it."
+    },
     "step": {
       "pair": {
         "description": "Hold the Bluetooth button ((•)) of {name} for 3 seconds until the LED blinks blue fast (app mode), then submit within 60 seconds. Home Assistant pairs with the CT; afterwards it reconnects on its own.",
         "title": "Pair with {name}"
+      },
+      "scan": {
+        "title": "Searching for a Festool CT"
+      },
+      "scan_timeout": {
+        "title": "No Festool CT found",
+        "description": "No Festool CT showed up within {timeout} seconds. Make sure it is switched on and in range of a Bluetooth adapter or proxy, then submit to search again."
       },
       "user": {
         "data": {

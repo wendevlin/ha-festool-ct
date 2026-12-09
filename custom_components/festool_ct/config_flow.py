@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 import logging
 from typing import Any, override
@@ -9,9 +10,12 @@ from typing import Any, override
 import probatio
 
 from homeassistant.components.bluetooth import (
+    BluetoothCallbackMatcher,
+    BluetoothScanningMode,
     BluetoothServiceInfoBleak,
     async_ble_device_from_address,
     async_discovered_service_info,
+    async_process_advertisements,
 )
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
@@ -34,7 +38,7 @@ from .api import (
     FestoolError,
     is_ct_advertisement,
 )
-from .const import CONF_BATTERY_REFRESH, DEFAULT_BATTERY_REFRESH, DOMAIN
+from .const import CONF_BATTERY_REFRESH, DEFAULT_BATTERY_REFRESH, DOMAIN, SCAN_TIMEOUT
 from .coordinator import FestoolCTConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,6 +68,8 @@ class FestoolCTConfigFlow(ConfigFlow, domain=DOMAIN):
         """Initialize the flow."""
         self._discovery_info: BluetoothServiceInfoBleak | None = None
         self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
+        self._scan_task: asyncio.Task[BluetoothServiceInfoBleak] | None = None
+        self._reauth_address: str | None = None
 
     @staticmethod
     @callback
@@ -93,22 +99,16 @@ class FestoolCTConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Let the user pick a discovered CT."""
         if user_input is not None:
-            discovery_info = self._discovered[user_input[CONF_ADDRESS]]
-            await self.async_set_unique_id(
-                format_mac(discovery_info.address), raise_on_progress=False
-            )
-            self._abort_if_unique_id_configured()
-            self._discovery_info = discovery_info
-            self.context["title_placeholders"] = {"name": _title(discovery_info)}
-            return await self.async_step_pair()
+            self._discovery_info = self._discovered[user_input[CONF_ADDRESS]]
+            return await self._async_step_found()
 
-        current = self._async_current_ids(include_ignore=False)
         for service_info in async_discovered_service_info(self.hass):
-            if format_mac(service_info.address) in current or not _is_ct(service_info):
-                continue
-            self._discovered[service_info.address] = service_info
+            if self._is_new_ct(service_info):
+                self._discovered[service_info.address] = service_info
         if not self._discovered:
-            return self.async_abort(reason="no_devices_found")
+            # A CT only advertises briefly after power-on or in app mode, so
+            # wait for it instead of giving up at once.
+            return await self.async_step_scan()
 
         return self.async_show_form(
             step_id="user",
@@ -123,6 +123,80 @@ class FestoolCTConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
         )
+
+    @callback
+    def _is_new_ct(self, service_info: BluetoothServiceInfoBleak) -> bool:
+        """Return if the advertisement is a CT this flow is looking for."""
+        if not _is_ct(service_info):
+            return False
+        if self._reauth_address is not None:
+            return service_info.address == self._reauth_address
+        return format_mac(service_info.address) not in self._async_current_ids(
+            include_ignore=False
+        )
+
+    async def _async_wait_for_ct(self) -> BluetoothServiceInfoBleak:
+        return await async_process_advertisements(
+            self.hass,
+            self._is_new_ct,
+            BluetoothCallbackMatcher(connectable=True),
+            BluetoothScanningMode.ACTIVE,
+            SCAN_TIMEOUT,
+        )
+
+    async def async_step_scan(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Wait until the user puts a CT in app mode."""
+        if self._scan_task is None:
+            self._scan_task = self.hass.async_create_task(
+                self._async_wait_for_ct(), eager_start=False
+            )
+        if not self._scan_task.done():
+            return self.async_show_progress(
+                step_id="scan",
+                progress_action="scan",
+                progress_task=self._scan_task,
+                description_placeholders={"timeout": str(SCAN_TIMEOUT)},
+            )
+        task, self._scan_task = self._scan_task, None
+        try:
+            self._discovery_info = task.result()
+        except TimeoutError:
+            return self.async_show_progress_done(next_step_id="scan_timeout")
+        return self.async_show_progress_done(next_step_id="scan_found")
+
+    async def async_step_scan_found(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Continue with the CT the scan found."""
+        return await self._async_step_found()
+
+    async def async_step_scan_timeout(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer to search again."""
+        if user_input is not None:
+            return await self.async_step_scan()
+        return self.async_show_form(
+            step_id="scan_timeout",
+            description_placeholders={"timeout": str(SCAN_TIMEOUT)},
+        )
+
+    async def _async_step_found(self) -> ConfigFlowResult:
+        """Set up the CT in self._discovery_info."""
+        assert self._discovery_info is not None
+        if self.source != SOURCE_REAUTH:
+            await self.async_set_unique_id(
+                format_mac(self._discovery_info.address), raise_on_progress=False
+            )
+            self._abort_if_unique_id_configured()
+        self.context["title_placeholders"] = {
+            "name": self._get_reauth_entry().title
+            if self.source == SOURCE_REAUTH
+            else _title(self._discovery_info)
+        }
+        return await self.async_step_pair()
 
     async def async_step_pair(
         self, user_input: dict[str, Any] | None = None
@@ -187,17 +261,12 @@ class FestoolCTConfigFlow(ConfigFlow, domain=DOMAIN):
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
         """Bond again after the CT forgot us."""
-        entry = self._get_reauth_entry()
-        address: str = entry_data[CONF_ADDRESS]
-        self._discovery_info = None
+        self._reauth_address = entry_data[CONF_ADDRESS]
         for service_info in async_discovered_service_info(self.hass):
-            if service_info.address == address:
+            if self._is_new_ct(service_info):
                 self._discovery_info = service_info
-                break
-        if self._discovery_info is None:
-            return self.async_abort(reason="no_devices_found")
-        self.context["title_placeholders"] = {"name": entry.title}
-        return await self.async_step_pair()
+                return await self._async_step_found()
+        return await self.async_step_scan()
 
 
 class FestoolCTOptionsFlow(OptionsFlowWithReload):
