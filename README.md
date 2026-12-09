@@ -1,79 +1,80 @@
-# Festool CT für Home Assistant
+# Festool CT for Home Assistant
 
-Custom Integration, die Festool-CLEANTEC-Absaugmobile (CT) mit Bluetooth lokal steuert: ein/aus,
-Saugleistung, Identify und Akkustand bei Akku-Saugern (CTLC). Beliebig viele CTs.
+Custom integration that controls Festool CLEANTEC dust extractors (CT) with Bluetooth locally:
+on/off, suction power, identify, and the battery levels of cordless models (CTLC). Any number of
+CTs is supported.
 
-Grundlage ist die Protokoll-Analyse in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+It is based on the protocol analysis in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
-Für Festool-Bluetooth-Akkus (Werkzeug läuft → Sauger an) gibt es den ESPHome-Empfänger
+For Festool Bluetooth batteries (tool running → vacuum on) there is the ESPHome receiver
 [`wendevlin/esphome-festool-asi`](https://github.com/wendevlin/esphome-festool-asi).
 
-> Inoffiziell, nicht mit Festool verbunden. Protokoll per Reverse Engineering ermittelt.
+> Unofficial and not affiliated with Festool. The protocol was reverse engineered.
 
-## Unterstützte Geräte
+## Supported devices
 
-- Getestet (Protokoll): **CTLC SYS I** (Akku-CT, FW `13-5-P23253`).
-- Erwartet: alle Festool CT mit Bluetooth-Modul (CTL/CTM/CTLC …), die als
-  `CT…` mit Service `FE39` werben. Akku-Sensoren gibt es nur für `CTLC`-Modelle.
-- Nicht unterstützt: Festool-Akkus selbst (dafür ist [esphome-festool-asi](https://github.com/wendevlin/esphome-festool-asi) da).
+- Tested (protocol level): **CTLC SYS I** (cordless CT, firmware `13-5-P23253`).
+- Expected to work: every Festool CT with a Bluetooth module (CTL/CTM/CTLC …) that advertises as
+  `CT…` with service `FE39`. Battery sensors are only created for `CTLC` models.
+- Not supported: Festool batteries themselves (use
+  [esphome-festool-asi](https://github.com/wendevlin/esphome-festool-asi) for those).
 
 ## Installation
 
-1. In HACS `https://github.com/wendevlin/ha-festool-ct` als „Custom repository“ (Typ Integration) hinzufügen oder
-   `custom_components/festool_ct` nach `<config>/custom_components/` kopieren.
-2. Home Assistant neu starten (mindestens 2026.10).
-3. Ein Bluetooth-Adapter oder ein **ESPHome Bluetooth Proxy** mit aktiven
-   Verbindungen muss den CT erreichen.
+1. In HACS, add `https://github.com/wendevlin/ha-festool-ct` as a custom repository (type
+   Integration), or copy `custom_components/festool_ct` to `<config>/custom_components/`.
+2. Restart Home Assistant (2026.10 or newer).
+3. A Bluetooth adapter or an **ESPHome Bluetooth proxy** with active connections must be in range
+   of the CT.
 
-## Einrichten
+## Setup
 
-1. CT einschalten. Er wird automatisch entdeckt (Benachrichtigung
-   „Neues Gerät gefunden“), sonst *Einstellungen → Geräte & Dienste →
-   Integration hinzufügen → Festool CT*.
-2. **Bluetooth-Taste `((•))` am CT 3 s halten**, bis die LED schnell blau blinkt
-   (App-Modus, 60 s), dann im Dialog bestätigen. HA koppelt sich (Just Works).
-3. Danach ist keine Taste mehr nötig: HA hält die Verbindung dauerhaft und
-   verbindet sich nach jedem Einschalten des CT von selbst neu.
+1. Switch the CT on. It is discovered automatically ("New device found"); otherwise go to
+   *Settings → Devices & services → Add integration → Festool CT*.
+2. **Hold the Bluetooth button `((•))` on the CT for 3 s** until the LED blinks blue quickly
+   (app mode, 60 s), then confirm the dialog. Home Assistant pairs with the CT (Just Works).
+3. No button press is needed after that: Home Assistant keeps the connection up and reconnects
+   by itself every time the CT is switched on.
 
-Mehrere CTs: einfach für jeden CT erneut hinzufügen (ein Config-Eintrag pro CT).
+Several CTs: add the integration once per CT (one config entry per CT).
 
-## Optionen
+## Options
 
-| Option | Default | Bedeutung |
+| Option | Default | Meaning |
 |---|---|---|
-| Intervall für Akkustand (min) | 0 (aus) | Der CT sendet seinen Akkustand nur in seinen Advertisements (nach dem Einschalten oder nach einem Verbindungsabbruch). Mit Intervall trennt HA die Verbindung kurz, **nur wenn der Motor aus ist**, damit der CT neu wirbt; danach wird sofort neu verbunden. |
+| Battery refresh interval (min) | 0 (off) | The CT only sends its battery levels in its advertisements (after power-on or after a disconnect). With an interval set, Home Assistant briefly drops the connection, **only while the motor is off**, so that the CT advertises again, and reconnects right away. |
 
-## Entitäten
+## Entities
 
-| Entität | Typ | Beschreibung |
+| Entity | Type | Description |
 |---|---|---|
-| `switch.<ct>` | Switch | Motor ein/aus (FMP `F2 03`, power 1/3) |
-| `number.<ct>_saugleistung` | Number 20–100 % | Saugleistung (Befehl im Spec als *ungetestet* markiert) |
-| `button.<ct>_identify` | Button | LED leuchtet ~10 s dauerhaft |
-| `sensor.<ct>_akku_1/2` | Sensor % | Akkustand der beiden 18-V-Akkus (nur CTLC; Wert bleibt nach Neustart erhalten) |
+| `switch.<ct>` | Switch | Motor on/off (FMP `F2 03`, power 1/3) |
+| `number.<ct>_suction_power` | Number 20–100 % | Suction power (the command is marked *untested* in the spec) |
+| `button.<ct>_identify` | Button | LED stays lit for ~10 s |
+| `sensor.<ct>_battery_1/2` | Sensor % | Levels of the two 18 V batteries (CTLC only; the value is kept across restarts) |
 
-## Datenaktualisierung
+## Data updates
 
-- Push: Antworten und spontane Events des CT (Notify auf `3734fe02`).
-- Alle 30 s eine Zustandsabfrage (Handshake), die gleichzeitig die Verbindung
-  prüft. Bei Abbruch werden die Steuer-Entitäten `unavailable`; jedes
-  Advertisement des CT löst sofort einen Reconnect aus.
-- Akkustand: aus den Herstellerdaten der Advertisements (Bytes 8/9).
+- Push: responses and spontaneous events from the CT (notifications on `3734fe02`).
+- A state query (handshake) every 30 s, which also checks the connection. When the link drops,
+  the control entities become `unavailable`; every advertisement from the CT triggers an
+  immediate reconnect.
+- Battery levels: from the manufacturer data in the advertisements (bytes 8/9).
 
-## Beispiele
+## Examples
 
-Sauger mit einem Werkzeug-Steckdosen-Leistungsmesser koppeln:
+Run the extractor with a tool on a power-metering plug:
 
 ```yaml
 automation:
-  - alias: Absaugung mit Kreissäge
+  - alias: Dust extraction for the circular saw
     triggers:
       - trigger: numeric_state
-        entity_id: sensor.saege_leistung
+        entity_id: sensor.saw_power
         above: 50
         id: "on"
       - trigger: numeric_state
-        entity_id: sensor.saege_leistung
+        entity_id: sensor.saw_power
         below: 10
         for: "00:00:05"
         id: "off"
@@ -83,50 +84,49 @@ automation:
           entity_id: switch.ctlc_sys_i_12345678
 ```
 
-Mit dem [ESPHome-Empfänger](https://github.com/wendevlin/esphome-festool-asi) (Akku-Werkzeug läuft → CT an; Entity-ID aus der Beispielkonfiguration):
+With the [ESPHome receiver](https://github.com/wendevlin/esphome-festool-asi) (cordless tool
+running → CT on; entity ID from its example configuration):
 
 ```yaml
 automation:
-  - alias: CT folgt Akku-Werkzeug
+  - alias: CT follows cordless tool
     triggers:
       - trigger: state
-        entity_id: binary_sensor.festool_asi_werkzeug_lauft
+        entity_id: binary_sensor.festool_asi_tool_running
     actions:
       - action: "switch.turn_{{ trigger.to_state.state }}"
         target:
           entity_id: switch.ctlc_sys_i_12345678
 ```
 
-## Bekannte Einschränkungen
+## Known limitations
 
-- **Akkustand**: Die Bedeutung der Bytes 8/9 der Herstellerdaten ist nicht
-  verifiziert (Spec: „possibly the SoC“). Der Wert kommt nur bei Advertisements.
-  Die Diagnose-Datei enthält alle Telemetrie-Rohdaten, um das weiter zu klären.
-- **Saugleistung** ist laut Spec ungetestet; ein/aus und Identify sind verifiziert.
-- **Bond pro Adapter**: Die Kopplung liegt im Adapter/Proxy, der gekoppelt hat.
-  Mit mehreren Proxys kann HA über einen Proxy ohne Bond verbinden → dann
-  „Neu authentifizieren“ (Re-Pairing im App-Modus) oder den CT näher an einen
-  Proxy stellen.
-- Pro CT ist nur eine aktive Verbindung möglich: Die Festool-App und HA
-  schließen sich gegenseitig aus.
-- Power-Wert `2` (vermutlich „Auto“) wird als „aus“ angezeigt.
+- **Battery level**: the meaning of manufacturer data bytes 8/9 is not verified (spec: "possibly
+  the SoC"). The value only arrives with advertisements. The diagnostics file contains the raw
+  telemetry to help clarify this.
+- **Suction power** is untested according to the spec; on/off and identify are verified.
+- **Bond per adapter**: the pairing is stored in the adapter or proxy that paired. With several
+  proxies, Home Assistant may connect through a proxy without the bond; then re-authenticate
+  (re-pair in app mode) or move the CT closer to one proxy.
+- The CT accepts only one active connection: the Festool app and Home Assistant exclude each
+  other.
+- Power value `2` (probably "auto") is shown as off.
 
-## Fehlerbehebung
+## Troubleshooting
 
-- *Keine Verbindung / unavailable*: CT ein- und ausschalten; er wirbt nach dem
-  Einschalten ~15 s. Prüfen, ob ein Adapter mit freien Verbindungs-Slots in
-  Reichweite ist (Bluetooth-Integration → Adapter).
-- *„… muss neu gekoppelt werden“ / Reparatur-Hinweis*: App-Modus aktivieren
-  (3 s halten) und den Reauth-Dialog bestätigen.
-- Debug-Logs: `custom_components.festool_ct: debug` im Logger.
+- *No connection / unavailable*: switch the CT off and on; it advertises for ~15 s after
+  power-on. Check that an adapter with free connection slots is in range (Bluetooth integration →
+  adapters).
+- *"… needs to be paired again" / repair issue*: enable app mode (hold for 3 s) and confirm the
+  re-authentication dialog.
+- Debug logs: set `custom_components.festool_ct: debug` in the logger.
 
-## Entfernen
+## Removal
 
-*Einstellungen → Geräte & Dienste → Festool CT → Löschen*. Den Bond im
-Adapter ggf. per `bluetoothctl remove <MAC>` löschen; der CT vergisst ihn beim
-nächsten Pairing im App-Modus.
+*Settings → Devices & services → Festool CT → Delete*. Remove the bond from the adapter with
+`bluetoothctl remove <MAC>` if needed; the CT forgets it at the next pairing in app mode.
 
-## Entwicklung
+## Development
 
 ```bash
 uv venv -p 3.14 && uv pip install pytest-homeassistant-custom-component mypy ruff pytest-cov
@@ -135,11 +135,10 @@ mypy
 ruff check . && ruff format --check .
 ```
 
-Die Protokoll-Library liegt in `custom_components/festool_ct/api/` und hat
-keine HA-Imports; für eine Core-Einreichung (Platinum-Regel
-*dependency-transparency*) müsste sie als eigenes PyPI-Paket veröffentlicht
-werden.
+The protocol library lives in `custom_components/festool_ct/api/` and has no Home Assistant
+imports. For a core submission (Platinum rule *dependency-transparency*) it would have to be
+published as its own PyPI package.
 
-## Lizenz
+## License
 
-Apache-2.0, siehe [LICENSE](LICENSE).
+Apache-2.0, see [LICENSE](LICENSE).
