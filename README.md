@@ -9,6 +9,13 @@ It is based on the protocol analysis in [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 For Festool Bluetooth batteries (tool running → vacuum on) there is the ESPHome receiver
 [`wendevlin/esphome-festool-asi`](https://github.com/wendevlin/esphome-festool-asi).
 
+> [!WARNING]
+> **Alpha.** This project is at an early stage and has not been tested on real hardware yet.
+> Expect bugs and breaking changes.
+>
+> **AI-generated.** The code and documentation were largely written by an AI (Claude) and
+> reviewed by a human. Check the code before you rely on it.
+>
 > Unofficial and not affiliated with Festool. The protocol was reverse engineered.
 
 ## Supported devices
