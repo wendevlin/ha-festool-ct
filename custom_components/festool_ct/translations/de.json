@@ -1,0 +1,74 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Gerät ist bereits eingerichtet",
+      "no_devices_found": "Kein Festool CT gefunden. Schalte den CT ein und halte die Bluetooth-Taste 3 Sekunden gedrückt.",
+      "not_supported": "Dieses Gerät ist kein Festool-CT-Absaugmobil.",
+      "reauth_successful": "Erneute Authentifizierung erfolgreich"
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen. Ist der CT eingeschaltet und in Reichweite?",
+      "pairing_failed": "Kopplung fehlgeschlagen. Versetze den CT in den App-Modus (Bluetooth-Taste 3 Sekunden halten, bis sie schnell blinkt) und versuche es erneut.",
+      "pairing_not_supported": "Der Bluetooth-Adapter oder Proxy, der den CT erreicht, kann nicht koppeln. Nutze einen lokalen Adapter oder einen ESPHome-Bluetooth-Proxy.",
+      "unknown": "Unerwarteter Fehler"
+    },
+    "flow_title": "{name}",
+    "step": {
+      "pair": {
+        "description": "Halte die Bluetooth-Taste ((•)) von {name} 3 Sekunden gedrückt, bis die LED schnell blau blinkt (App-Modus), und bestätige dann innerhalb von 60 Sekunden. Home Assistant koppelt sich mit dem CT und verbindet sich danach automatisch.",
+        "title": "Mit {name} koppeln"
+      },
+      "user": {
+        "data": {
+          "address": "Gerät"
+        },
+        "data_description": {
+          "address": "Das Festool-CT-Absaugmobil, das eingerichtet werden soll."
+        }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "suction": {
+        "name": "Saugleistung"
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Akku {index}"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Betrieb"
+      }
+    }
+  },
+  "exceptions": {
+    "authentication_failed": {
+      "message": "{name} hat die Verbindung abgelehnt und muss neu gekoppelt werden."
+    },
+    "cannot_connect": {
+      "message": "Keine Verbindung zu {name}: {error}"
+    },
+    "command_failed": {
+      "message": "Befehl an {name} fehlgeschlagen: {error}"
+    },
+    "device_not_found": {
+      "message": "{name} ist nicht in Reichweite oder ausgeschaltet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "battery_refresh_minutes": "Intervall für Akkustand"
+        },
+        "data_description": {
+          "battery_refresh_minutes": "Der CT meldet seinen Akkustand nur, solange er sendet (nach dem Einschalten). Mit einem Intervall trennt Home Assistant kurz die Verbindung, während der Motor aus ist, damit der CT den aktuellen Stand sendet. 0 schaltet das ab."
+        }
+      }
+    }
+  }
+}

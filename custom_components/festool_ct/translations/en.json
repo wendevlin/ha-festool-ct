@@ -1,0 +1,74 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Device is already configured",
+      "no_devices_found": "No Festool CT found. Switch the CT on and hold its Bluetooth button for 3 seconds.",
+      "not_supported": "This device is not a Festool CT dust extractor.",
+      "reauth_successful": "Re-authentication was successful"
+    },
+    "error": {
+      "cannot_connect": "Failed to connect. Make sure the CT is switched on and in range.",
+      "pairing_failed": "Pairing failed. Put the CT in app mode (hold the Bluetooth button for 3 seconds until it blinks fast) and try again.",
+      "pairing_not_supported": "The Bluetooth adapter or proxy that reaches the CT cannot pair. Use a local adapter or an ESPHome Bluetooth proxy.",
+      "unknown": "Unexpected error"
+    },
+    "flow_title": "{name}",
+    "step": {
+      "pair": {
+        "description": "Hold the Bluetooth button ((•)) of {name} for 3 seconds until the LED blinks blue fast (app mode), then submit within 60 seconds. Home Assistant pairs with the CT; afterwards it reconnects on its own.",
+        "title": "Pair with {name}"
+      },
+      "user": {
+        "data": {
+          "address": "Device"
+        },
+        "data_description": {
+          "address": "The Festool CT dust extractor to set up."
+        }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "suction": {
+        "name": "Suction power"
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery {index}"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Power"
+      }
+    }
+  },
+  "exceptions": {
+    "authentication_failed": {
+      "message": "{name} refused the connection, it has to be paired again."
+    },
+    "cannot_connect": {
+      "message": "Could not connect to {name}: {error}"
+    },
+    "command_failed": {
+      "message": "Could not send the command to {name}: {error}"
+    },
+    "device_not_found": {
+      "message": "{name} is not in range or switched off."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "battery_refresh_minutes": "Battery refresh interval"
+        },
+        "data_description": {
+          "battery_refresh_minutes": "The CT only reports its battery levels while it advertises (after power-on). With an interval set, Home Assistant briefly drops the connection while the motor is off so the CT advertises fresh levels. 0 disables this."
+        }
+      }
+    }
+  }
+}

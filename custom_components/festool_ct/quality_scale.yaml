@@ -1,0 +1,111 @@
+# The manifest does not claim a tier: brands and dependency-transparency are
+# still open (both only make sense for a core submission). Everything else up
+# to platinum is done or exempt.
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: No custom actions.
+  appropriate-polling:
+    status: done
+    comment: |
+      Push via notifications; a 30 s state query keeps the link alive and
+      detects a stale connection. Connecting is driven by advertisements.
+  brands:
+    status: todo
+    comment: Custom integration, no brand assets in home-assistant/brands yet.
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency:
+    status: todo
+    comment: |
+      The protocol code lives in custom_components/festool_ct/api without any
+      Home Assistant import; it has to be published to PyPI as its own package
+      before a core submission.
+  docs-actions:
+    status: exempt
+    comment: No custom actions.
+  docs-conditions:
+    status: exempt
+    comment: No conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: No triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup:
+    status: exempt
+    comment: |
+      A CT is switched off most of the time and only advertises for a few
+      seconds after power-on, so setup must not wait for it. The coordinator
+      connects as soon as it advertises.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: |
+      Connect/disconnect transitions are logged once at info level; a CT that
+      is switched off is an expected state, not an update failure.
+  parallel-updates: done
+  reauthentication-flow:
+    status: done
+    comment: |
+      Re-pairing in app mode when the CT lost its bond; the stale local bond is
+      removed first because BlueZ would keep using it.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: Bluetooth discovery; the address never changes.
+  discovery: done
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: Device type integration, one CT per config entry.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: No noisy entities.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: The only setting is the Bluetooth address, which is the unique id.
+  repair-issues:
+    status: exempt
+    comment: Lost bonds are handled by the reauthentication flow.
+  stale-devices:
+    status: exempt
+    comment: Device type integration.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: Bluetooth only.
+  strict-typing: done

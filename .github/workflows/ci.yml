@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: |
+          uv venv --no-project
+          uv pip install pytest-homeassistant-custom-component mypy ruff pytest-cov
+          # Requirements of the HA components the integration depends on.
+          uv pip install $(.venv/bin/python -c "import json, homeassistant, pathlib; p = pathlib.Path(homeassistant.__file__).parent / 'components'; print(' '.join(r for c in ('bluetooth', 'usb', 'bluetooth_adapters', 'http', 'frontend') for r in json.loads((p / c / 'manifest.json').read_text()).get('requirements', [])))")
+      - name: Ruff
+        run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
+      - name: Mypy
+        run: .venv/bin/mypy
+      - name: Pytest
+        run: .venv/bin/pytest tests --cov --cov-report=term-missing
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@main
+        with:
+          category: integration
+          ignore: brands

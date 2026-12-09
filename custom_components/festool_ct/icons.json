@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "number": {
+      "suction": {
+        "default": "mdi:fan"
+      }
+    },
+    "switch": {
+      "power": {
+        "default": "mdi:vacuum",
+        "state": {
+          "off": "mdi:vacuum-outline"
+        }
+      }
+    }
+  }
+}
