@@ -48,6 +48,10 @@ class FakeCT:
         self.suction = 33
         self.connected = False
         self.paired = False
+        self.encryption_required = False
+        """Like an ESPHome proxy: subscribing needs an explicitly encrypted link."""
+        self.app_mode = True
+        """Accept new bonds (an existing bond always encrypts)."""
         self.silent = False
         """Do not answer requests."""
         self.write_error: Exception | None = None
@@ -76,11 +80,11 @@ class FakeCT:
             kwargs["ble_device_callback"]()
         if self.connect_error is not None:
             raise self.connect_error
-        if kwargs.get("pair"):
-            self.paired = True
         self.connected = True
         self._disconnected_callback = disconnected_callback
         self.client = FakeClient(self)
+        if kwargs.get("pair"):
+            await self.client.pair()
         return self.client
 
     def drop_link(self) -> None:
@@ -146,6 +150,8 @@ class FakeClient:
     def __init__(self, ct: FakeCT) -> None:
         """Initialize the client."""
         self._ct = ct
+        self.encrypted = False
+        self.pair_calls = 0
 
     @property
     def is_connected(self) -> bool:
@@ -159,6 +165,8 @@ class FakeClient:
         assert uuid == FMP_NOTIFY_UUID
         if self._ct.notify_error is not None:
             raise self._ct.notify_error
+        if self._ct.encryption_required and not self.encrypted:
+            raise BleakError("Insufficient Encryption (0x0f)")
         self._ct._notify = callback
 
     async def write_gatt_char(
@@ -173,6 +181,14 @@ class FakeClient:
         if not self.is_connected:
             raise BleakError("not connected")
         self._ct._handle_write(data)
+
+    async def pair(self) -> None:
+        """Encrypt with the stored bond, or bond while in app mode."""
+        self.pair_calls += 1
+        if not self._ct.paired and not self._ct.app_mode:
+            raise BleakError("Pairing failed: authentication failure")
+        self._ct.paired = True
+        self.encrypted = True
 
     async def unpair(self) -> None:
         """Remove the bond; like Home Assistant's client only on a live link."""

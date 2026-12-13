@@ -166,7 +166,7 @@ class FestoolCT:
                 raise FestoolConnectionError(str(err)) from err
             self._client = client
             try:
-                await client.start_notify(FMP_NOTIFY_UUID, self._on_notify)
+                await self._subscribe(client, paired=pair)
             except (*BLEAK_RETRY_EXCEPTIONS, BleakError) as err:
                 await self._abort(client)
                 if _is_auth_error(err):
@@ -181,6 +181,32 @@ class FestoolCT:
         except FestoolConnectionError:
             await self.disconnect()
             raise
+
+    async def _subscribe(
+        self, client: BleakClientWithServiceCache, *, paired: bool
+    ) -> None:
+        """Subscribe to the CT's messages, encrypting the link if needed.
+
+        The CT only allows this on an encrypted link. BlueZ encrypts a link to
+        a bonded device on demand, an ESPHome Bluetooth proxy does not: there
+        ``pair()`` encrypts with the stored bond (no app mode needed). If the
+        bond is gone, that fails and the auth error is raised.
+        """
+        try:
+            await client.start_notify(FMP_NOTIFY_UUID, self._on_notify)
+        except (*BLEAK_RETRY_EXCEPTIONS, BleakError) as err:
+            if paired or not _is_auth_error(err):
+                raise
+            _LOGGER.debug(
+                "%s: link not encrypted (%s), encrypting with the stored bond",
+                self._name,
+                err,
+            )
+            try:
+                await client.pair()
+            except NotImplementedError:
+                raise err from None
+            await client.start_notify(FMP_NOTIFY_UUID, self._on_notify)
 
     async def _abort(self, client: BleakClientWithServiceCache) -> None:
         self._expected_disconnect = True

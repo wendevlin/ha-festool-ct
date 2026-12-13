@@ -280,3 +280,23 @@ async def test_backoff_after_repeated_failures(
     inject(hass, CT_SERVICE_INFO)
     await hass.async_block_till_done()
     assert hass.states.get(SWITCH).state == STATE_OFF
+
+
+async def test_reconnect_through_proxy_with_bond(
+    hass: HomeAssistant, fake_ct: FakeCT, mock_config_entry: MockConfigEntry
+) -> None:
+    """A bonded CT behind an ESPHome proxy reconnects without a reauth."""
+    fake_ct.paired = True
+    fake_ct.app_mode = False
+    fake_ct.encryption_required = True
+    await setup_integration(hass, mock_config_entry)
+    assert hass.states.get(SWITCH).state == STATE_OFF
+
+    # Switched off and on again: the CT advertises and HA reconnects.
+    fake_ct.drop_link()
+    await hass.async_block_till_done()
+    assert hass.states.get(SWITCH).state == STATE_UNAVAILABLE
+    inject(hass, CT_SERVICE_INFO)
+    await hass.async_block_till_done()
+    assert hass.states.get(SWITCH).state == STATE_OFF
+    assert not any(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))

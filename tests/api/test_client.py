@@ -301,3 +301,55 @@ async def test_unpair_errors(fake: FakeCT, device: FestoolCT) -> None:
     fake.connect_error = BleakError("off")
     await device.unpair()
     assert fake.unpair_calls == 1
+
+
+async def test_connect_encrypts_with_stored_bond(
+    fake: FakeCT, device: FestoolCT
+) -> None:
+    """An ESPHome proxy needs an explicit pair() to encrypt a bonded link."""
+    fake.paired = True
+    fake.app_mode = False
+    fake.encryption_required = True
+    await device.connect()
+    assert device.is_connected
+    assert device.state == CTState(power=3, suction=33)
+    assert fake.client is not None
+    assert fake.client.pair_calls == 1
+
+
+async def test_connect_without_bond_needs_pairing(
+    fake: FakeCT, device: FestoolCT
+) -> None:
+    """Without a bond and outside app mode the CT has to be paired again."""
+    fake.app_mode = False
+    fake.encryption_required = True
+    with pytest.raises(FestoolAuthenticationError):
+        await device.connect()
+    assert not device.is_connected
+
+
+async def test_connect_encryption_not_supported(
+    fake: FakeCT, device: FestoolCT
+) -> None:
+    """A backend that cannot pair reports the original auth error."""
+    fake.paired = True
+    fake.encryption_required = True
+    with (
+        patch(
+            "tests.fake_ct.FakeClient.pair", side_effect=NotImplementedError("no pair")
+        ),
+        pytest.raises(FestoolAuthenticationError, match="Insufficient Encryption"),
+    ):
+        await device.connect()
+
+
+async def test_connect_pair_with_encryption_required(
+    fake: FakeCT, device: FestoolCT
+) -> None:
+    """Pairing in app mode encrypts the link right away."""
+    fake.encryption_required = True
+    await device.connect(pair=True)
+    assert device.is_connected
+    assert fake.paired
+    assert fake.client is not None
+    assert fake.client.pair_calls == 1

@@ -4,6 +4,18 @@ A release is created automatically when the version in
 `custom_components/festool_ct/manifest.json` changes on `main`; its notes are the matching
 section below.
 
+## 0.2.1
+
+> [!WARNING]
+> Alpha and AI-generated, not tested on real hardware yet. See the README.
+
+### Fixes
+
+- **CT behind an ESPHome Bluetooth proxy asked to be paired again after every reconnect.** The
+  proxy does not encrypt the link to a bonded device on its own (BlueZ does), so the CT refused
+  the connection and Home Assistant took that as a lost bond. The integration now asks the proxy
+  to encrypt with the stored bond first and only starts a re-pairing if that fails.
+
 ## 0.2.0
 
 > [!WARNING]
