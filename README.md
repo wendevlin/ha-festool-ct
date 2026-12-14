@@ -1,5 +1,14 @@
 # Festool CT for Home Assistant
 
+> [!CAUTION]
+> **Archived, not maintained.** This integration never worked on real hardware: pairing
+> succeeded, but behind an ESPHome Bluetooth proxy the CT refused every reconnection and asked to
+> be paired again, and the permanent connection attempts blocked the proxy for other devices.
+> It was never tried with a local BlueZ adapter. Controlling the CT moves to an ESPHome component
+> in [`wendevlin/esphome-festool-asi`](https://github.com/wendevlin/esphome-festool-asi), where
+> the ESP32 holds the connection itself. The protocol notes in
+> [`docs/PROTOCOL.md`](docs/PROTOCOL.md) stay valid.
+
 Custom integration that controls Festool CLEANTEC dust extractors (CT) with Bluetooth locally:
 on/off, suction power, identify, and the battery levels of cordless models (CTLC). Any number of
 CTs is supported.
